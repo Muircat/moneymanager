@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>money manager</title>
+<style>
+/* VOICE: plain, a bit dry, like a student's hand-coded homepage in 2002
+   IDEA: a one-file HTML page made in Notepad: Verdana, 1px black rules, underlined links, nothing rounded
+   PICTURE: the "this week" box with the big amount left and a flat green bar
+   COLOUR and TYPE: white and black, one accent green #229922; Verdana/Tahoma throughout, Courier for figures
+   LAYOUT: centred 760px column, sections as boxes with a black label strip, stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--ink:light-dark(#000,#e8e8e8);--mute:light-dark(#666,#999);--line:light-dark(#000,#ccc);--soft:light-dark(#ccc,#444);--g:light-dark(#229922,#44cc44);--alt:light-dark(#f2f2f2,#111)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.5 Verdana,Tahoma,"DejaVu Sans",Geneva,sans-serif;overflow-x:clip}
+a{color:var(--g)}a:hover{background:var(--g);color:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:760px;margin:0 auto;padding:16px 10px 30px}
+.hd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;border-bottom:3px solid var(--ink);padding-bottom:6px}
+.hd h1{font:bold 26px/1.1 Verdana,Tahoma,sans-serif;letter-spacing:-1px;margin:0}
+.hd h1 b{color:var(--g)}
+.hd span{color:var(--mute);font-size:11px}
+.nav{margin:6px 0 4px;font-size:12px}
+.nav a{display:inline-block;padding:6px 0}
+.st{font-size:11px;color:var(--mute);margin:0 0 14px}
+</style>
+<div class="wrap">
+<div class="hd"><h1>money<b>manager</b></h1><span>v1.0 &middot; a simple budget page</span></div>
+<div class="nav"><a href="#week">this week</a> | <a href="#plan">the plan</a> | <a href="#funds">savings jars</a> | <a href="#costs">bills</a> | <a href="#setup">setup</a></div>
+<p class="st"><span id="tick"></span></p>
+
+<style>
+.box{border:1px solid var(--line);margin-bottom:18px}
+.box>h2{margin:0;background:var(--ink);color:var(--bg);font:bold 12px Verdana,Tahoma,sans-serif;padding:3px 6px;text-transform:lowercase}
+.box>h2::before{content:"\25A0  ";color:var(--g)}
+.wb{padding:10px}
+.sunk{border:1px dashed var(--soft);padding:8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+label{font-size:11px;display:flex;flex-direction:column;gap:2px}
+input,select,textarea{font:16px Verdana,Tahoma,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:0;padding:5px;min-height:36px}
+button{font:bold 12px Verdana,Tahoma,sans-serif;min-height:36px;padding:3px 12px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:0;cursor:pointer}
+button:hover{background:var(--g);color:#fff;border-color:var(--g)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,textarea:focus-visible{outline:2px dotted var(--g);outline-offset:2px}
+button.go{background:var(--ink);color:var(--bg)}button.sm{min-height:30px;padding:2px 8px;font-weight:normal}
+.lcd{font:bold clamp(36px,9vw,54px)/1 "Courier New",Courier,monospace;color:var(--g);letter-spacing:-2px;padding:4px 0}
+.lcd.neg{color:var(--ink);text-decoration:line-through}
+.xpb{height:14px;border:1px solid var(--line);display:flex;padding:1px;gap:1px}
+.xpb s{flex:0 0 calc((100% - 21px)/22);background:var(--g)}
+.xpb.bad s{background:var(--ink)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dotted var(--soft)}.kv b{white-space:nowrap}
+table{border-collapse:collapse;width:100%}
+th{text-align:left;font-size:11px;border-bottom:2px solid var(--line);padding:3px 5px}
+td{border-bottom:1px solid var(--soft);padding:3px 5px}td.n{text-align:right;white-space:nowrap;font-family:"Courier New",Courier,monospace}
+tbody tr:nth-child(even){background:var(--alt)}
+.tip{border-left:4px solid var(--g);padding:4px 8px;margin-top:10px;font-size:12px}
+.muted{color:var(--mute);font-size:11px}.good{color:var(--g);font-weight:bold}.warn{font-weight:bold;text-decoration:underline}
+pre,.scroll{overflow-x:auto}
+.fig{position:relative;height:220px;margin-top:10px;color:var(--ink)}
+</style>
+<main>
+
+<section class="box" id="week"><h2>this week</h2>
+<div class="wb grid2">
+<div>
+<div class="muted" id="wkLabel">Week starting Monday</div>
+<div class="lcd" id="left">£0.00</div>
+<div class="xpb" id="bar" style="margin:6px 0 8px" role="img" aria-label="Pot used"></div>
+<div class="kv"><span>Weekly pot</span><b id="kPot">£0.00</b></div>
+<div class="kv"><span>Spent so far</span><b id="kSpent">£0.00</b></div>
+<div class="kv"><span>Safe to spend per day</span><b id="kDay">£0.00</b></div>
+<div class="kv"><span>Weeks in a row on budget</span><b id="kStreak">0</b></div>
+</div>
+<div>
+<form id="add" class="sunk">
+<b>Log a spend</b>
+<div class="row" style="margin-top:6px">
+<label style="flex:1 1 90px">Amount (£)<input id="aAmt" inputmode="decimal" required placeholder="4.50"></label>
+<label style="flex:1 1 130px">Type<select id="aCat"></select></label>
+</div>
+<div class="row" style="margin-top:6px">
+<label style="flex:2 1 140px">What was it?<input id="aNote" placeholder="Lidl, Uber home" maxlength="60"></label>
+<label style="flex:1 1 120px">Date<input id="aDate" type="date"></label>
+</div>
+<div class="row" style="margin-top:8px"><button class="go" type="submit">Add spend</button><button type="button" id="undo" hidden>Undo</button></div>
+</form>
+<div id="weekTip" class="tip"></div>
+</div>
+</div>
+<div class="wb" style="padding-top:0"><div class="scroll"><table><thead><tr><th>Date</th><th>What</th><th>Type</th><th style="text-align:right">£</th><th></th></tr></thead><tbody id="list"></tbody></table></div>
+<p class="muted" id="cats"></p></div>
+</section>
+
+<section class="box" id="plan"><h2>the plan: how long does my money last?</h2>
+<div class="wb">
+<div class="grid2">
+<div><div class="kv"><span>Lowest point</span><b id="pLow">-</b></div><div class="kv"><span>First month under £0</span><b id="pFirst">-</b></div><div class="kv"><span>Biggest weekly pot that never dips below £0</span><b id="pSafe">-</b></div><div class="kv"><span>Overdraft limit</span><b id="pOd">-</b></div></div>
+<div id="planTip" class="tip" style="margin-top:0"></div>
+</div>
+<div class="fig" id="fig"><svg id="chart" style="position:absolute;inset:0;width:100%;height:100%" role="img" aria-label="End-of-month balance by month"></svg></div>
+<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Month</th><th style="text-align:right">In</th><th style="text-align:right">Rent</th><th style="text-align:right">Pot</th><th style="text-align:right">Bills + jars</th><th style="text-align:right">End balance</th></tr></thead><tbody id="ptab"></tbody></table></div>
+<p class="muted">Counts only what's still to come after your balance date: Mondays left for the pot, the rent day, bills spread across the month. Summer job income isn't included unless you add it as a loan month.</p>
+</div></section>
+
+<section class="box" id="funds"><h2>savings jars</h2>
+<div class="wb"><p class="muted" style="margin-top:0">Put a little aside each month for costs you know are coming, like car repairs, Christmas or a festival, so they don't wreck the plan.</p>
+<div id="jars"></div>
+<form id="jarAdd" class="row sunk" style="margin-top:8px">
+<label style="flex:2 1 140px">Jar name<input id="jName" required maxlength="40" placeholder="Car repairs"></label>
+<label style="flex:1 1 90px">Target £<input id="jTarget" inputmode="decimal" placeholder="500"></label>
+<label style="flex:1 1 90px">Per month £<input id="jMonthly" inputmode="decimal" placeholder="40"></label>
+<button type="submit">Add jar</button></form>
+</div></section>
+
+<section class="box" id="costs"><h2>monthly bills</h2>
+<div class="wb"><div class="scroll"><table><thead><tr><th>Bill</th><th style="text-align:right">£ a month</th><th></th></tr></thead><tbody id="bills"></tbody></table></div>
+<form id="billAdd" class="row sunk" style="margin-top:8px">
+<label style="flex:2 1 140px">Bill<input id="bName" required maxlength="40" placeholder="Phone"></label>
+<label style="flex:1 1 90px">£ a month<input id="bAmt" inputmode="decimal" required placeholder="12"></label>
+<button type="submit">Add bill</button></form>
+<p class="muted">Rent and the weekly pot are set in Setup. Don't list them here as well.</p>
+</div></section>
+
+<section class="box" id="setup"><h2>setup</h2>
+<div class="wb">
+<form id="cfg" class="sunk">
+<div class="row">
+<label style="flex:1 1 140px">Main account balance £<input id="cBal" inputmode="decimal"></label>
+<label style="flex:1 1 140px">On date<input id="cDate" type="date"></label>
+<label style="flex:1 1 120px">Overdraft limit £<input id="cOd" inputmode="decimal"></label>
+</div>
+<div class="row" style="margin-top:6px">
+<label style="flex:1 1 120px">Weekly pot £<input id="cPot" inputmode="decimal"></label>
+<label style="flex:1 1 120px">Rent £<input id="cRent" inputmode="decimal"></label>
+<label style="flex:1 1 100px">Rent day<input id="cRentDay" type="number" min="1" max="28"></label>
+</div>
+<div class="row" style="margin-top:6px">
+<label style="flex:1 1 120px">Loan (SLC) £ a month<input id="cSlc" inputmode="decimal"></label>
+<label style="flex:1 1 100px">Loan day<input id="cSlcDay" type="number" min="1" max="28"></label>
+<label style="flex:1 1 140px">Plan until<input id="cEnd" type="month"></label>
+</div>
+<p class="muted" style="margin:8px 0 4px">Months the loan pays out (tick each one):</p>
+<div id="months" class="row" style="gap:4px 12px"></div>
+<div class="row" style="margin-top:10px"><button class="go" type="submit">Save settings</button><span id="saved" class="good" hidden>Saved.</span></div>
+</form>
+<div class="sunk" style="margin-top:10px">
+<b>Backup</b>
+<p class="muted" style="margin:4px 0">Everything lives in this browser only. Copy a backup now and then, or paste one in to restore it on a new phone or computer.</p>
+<textarea id="bk" rows="4" style="width:100%" placeholder="Paste a backup here"></textarea>
+<div class="row" style="margin-top:6px"><button type="button" id="bkCopy">Copy backup</button><button type="button" id="bkDl">Download backup</button><button type="button" id="bkLoad">Load pasted backup</button><button type="button" id="wipe">Erase everything</button></div>
+<p class="muted" id="bkMsg"></p>
+</div>
+</div></section>
+
+</main>
+<style>.foot{border-top:1px solid var(--line);padding-top:6px;font-size:11px;color:var(--mute);text-align:center}</style>
+<p class="foot">visits: <span id="odo">000000</span> &middot; last updated <span id="upd"></span> &middot; your data stays in this browser &middot; best viewed at 800&times;600</p>
+</div>
+
+<script>
+{
+const KEY='mmm-v1';
+const CATS=['Food shopping','Eating out','Takeaway','Snacks and vending','Nights out','Transport','Car','Fun and games','Clothes','Other'];
+const blank=()=>({bal:0,date:ymd(new Date()),od:0,pot:0,rent:0,rentDay:28,slc:0,slcDay:7,end:'',slcMonths:[],bills:[],jars:[],spends:[],visits:0});
+let S; try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=blank()}
+let lastDel=null;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function pd(s){const[a,b,c]=String(s).split('-').map(Number);return new Date(a,(b||1)-1,c||1)}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(String(v).replace(/[£,\s]/g,''));return isFinite(n)?n:0};
+const gbp=n=>(n<0?'-':'')+'£'+Math.abs(n).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const $=id=>document.getElementById(id);
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function monday(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return x}
+
+S.visits=(S.visits||0)+1;save();
+$('odo').textContent=String(S.visits).padStart(6,'0');
+$('upd').textContent=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+$('aCat').innerHTML=CATS.map(c=>'<option>'+c+'</option>').join('');
+$('aDate').value=ymd(new Date());
+
+function week(){
+  const today=new Date(),mon=monday(today),ms=ymd(mon);
+  const sp=S.spends.filter(s=>s.d>=ms&&s.d<=ymd(today));
+  const spent=sp.reduce((a,s)=>a+s.a,0),left=S.pot-spent;
+  const daysLeft=7-((today.getDay()+6)%7);
+  $('wkLabel').textContent='Left this week (week starting Monday '+mon.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+')';
+  $('left').textContent=gbp(left);$('left').classList.toggle('neg',left<0);
+  $('kPot').textContent=gbp(S.pot);$('kSpent').textContent=gbp(spent);
+  $('kDay').textContent=gbp(Math.max(0,left)/daysLeft)+' for '+daysLeft+' day'+(daysLeft>1?'s':'');
+  const used=S.pot>0?Math.min(1,spent/S.pot):0,blocks=Math.round(used*22);
+  $('bar').innerHTML='<s></s>'.repeat(blocks);$('bar').classList.toggle('bad',used>=.85);
+  let streak=0;if(S.spends.length){const first=monday(pd(S.spends.reduce((m,s)=>s.d<m?s.d:m,S.spends[0].d)));const w=new Date(mon);w.setDate(w.getDate()-7);
+    while(w>=first){const a=ymd(w),e=new Date(w);e.setDate(e.getDate()+6);const t=S.spends.filter(s=>s.d>=a&&s.d<=ymd(e)).reduce((x,s)=>x+s.a,0);if(t<=S.pot)streak++;else break;w.setDate(w.getDate()-7)}}
+  $('kStreak').textContent=streak+(streak>=3?' - nice one!':'');
+  const recent=[...S.spends].sort((a,b)=>b.d.localeCompare(a.d)||b.t-a.t).slice(0,25);
+  $('list').innerHTML=recent.length?recent.map(s=>'<tr><td style="white-space:nowrap">'+esc(pd(s.d).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))+'</td><td>'+esc(s.n||'-')+'</td><td>'+esc(s.c)+'</td><td class="n">'+gbp(s.a)+'</td><td><button class="sm" data-del="'+s.t+'" aria-label="Delete">Delete</button></td></tr>').join(''):'<tr><td colspan="5" class="muted">No spends logged yet. Add your first one above.</td></tr>';
+  const since=new Date(mon);since.setDate(since.getDate()-21);const s4=ymd(since);
+  const by={};S.spends.filter(s=>s.d>=s4).forEach(s=>{by[s.c]=(by[s.c]||0)+s.a});
+  const ranked=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+  $('cats').textContent=ranked.length?'Last 4 weeks by type: '+ranked.map(([c,v])=>c+' '+gbp(v)).join(' | '):'';
+  let tip;
+  if(!S.pot)tip='Set your weekly pot in Setup to get started.';
+  else if(left<0)tip='You are '+gbp(-left)+' over this week. Next week\'s pot pays it back, so plan a cheaper week.';
+  else if(used>=.85&&daysLeft>2)tip='Most of the pot has gone with '+daysLeft+' days to go. Cook from what you have in until Monday.';
+  else{const small=S.spends.filter(s=>s.d>=s4&&s.a<3);const sv=small.reduce((a,s)=>a+s.a,0);
+    tip=small.length>=8?small.length+' small buys under £3 in 4 weeks came to '+gbp(sv)+'. A multipack from Lidl or Aldi costs far less than vending.':ranked.length?'Your biggest type lately is '+ranked[0][0]+' ('+gbp(ranked[0][1])+'). That\'s the easiest place to save.':'Tip: log every spend as you make it. It takes five seconds and it\'s what makes the numbers right.'}
+  $('weekTip').textContent=tip;
+}
+
+function plan(){
+  const start=pd(S.date),endM=S.end?pd(S.end+'-01'):new Date(start.getFullYear(),start.getMonth()+8,1);
+  const fixed=S.bills.reduce((a,b)=>a+b.a,0)+S.jars.reduce((a,j)=>a+(j.m||0),0);
+  const rows=[];let bal=S.bal,cumBase=S.bal,cumMon=0,safe=Infinity;
+  for(let m=new Date(start.getFullYear(),start.getMonth(),1);m<=endM&&rows.length<36;m=new Date(m.getFullYear(),m.getMonth()+1,1)){
+    const key=m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),last=new Date(m.getFullYear(),m.getMonth()+1,0);
+    const from=rows.length?m:new Date(start.getFullYear(),start.getMonth(),start.getDate()+1);
+    let mons=0;for(let d=new Date(from);d<=last;d.setDate(d.getDate()+1))if(d.getDay()===1)mons++;
+    const inn=S.slcMonths.includes(key)&&(rows.length||start.getDate()<S.slcDay)?S.slc:0;
+    const rent=(rows.length||start.getDate()<S.rentDay)?S.rent:0;
+    const share=rows.length?1:(last.getDate()-start.getDate())/last.getDate(),bills=fixed*share,pot=S.pot*mons;
+    bal+=inn-rent-pot-bills;cumBase+=inn-rent-bills;cumMon+=mons;
+    if(cumMon>0)safe=Math.min(safe,cumBase/cumMon);
+    rows.push({m,inn,rent,pot,bills,bal});
+  }
+  const low=rows.length?Math.min(...rows.map(r=>r.bal)):S.bal,first=rows.find(r=>r.bal<0);
+  const lbl=r=>MN[r.m.getMonth()]+' '+r.m.getFullYear();
+  $('pLow').textContent=gbp(low);$('pLow').className=low<0?'warn':'good';
+  $('pFirst').textContent=first?lbl(first):'Never - you stay above £0';
+  $('pSafe').textContent=isFinite(safe)?gbp(Math.max(0,Math.floor(safe)))+' a week':'-';
+  $('pOd').textContent=gbp(S.od);
+  $('planTip').textContent=!S.bal&&!S.pot?'Fill in Setup (or load a backup) and your plan appears here.':first?('At '+gbp(S.pot)+' a week you dip below £0 in '+lbl(first)+(low<-S.od?', and past your '+gbp(S.od)+' overdraft':'')+'. Bring the pot down to about '+gbp(Math.max(0,Math.floor(safe)))+', or plan extra income before then.'):('You stay in credit all the way to '+lbl(rows[rows.length-1])+'. You could afford up to '+gbp(Math.max(0,Math.floor(safe)))+' a week. Anything less goes towards next year.');
+  $('ptab').innerHTML=rows.map(r=>'<tr><td>'+lbl(r)+'</td><td class="n">'+gbp(r.inn)+'</td><td class="n">'+gbp(r.rent)+'</td><td class="n">'+gbp(r.pot)+'</td><td class="n">'+gbp(r.bills)+'</td><td class="n '+(r.bal<0?'warn':'')+'">'+gbp(r.bal)+'</td></tr>').join('');
+  drawChart(rows,lbl);
+}
+let chartRows=[],chartLbl=null;
+function drawChart(rows,lbl){chartRows=rows;chartLbl=lbl;draw()}
+function draw(){
+  const s=$('chart'),W=s.clientWidth,H=s.clientHeight;if(!W||!chartRows.length){s.innerHTML='';return}
+  const vals=chartRows.map(r=>r.bal),mx=Math.max(S.bal,...vals,0),mn=Math.min(...vals,-S.od,0);
+  const pl=W<520?8:58,pr=8,pt=14,pb=26,y=v=>pt+(mx-v)/(mx-mn||1)*(H-pt-pb),bw=(W-pl-pr)/chartRows.length;
+  let g='';
+  if(W>=520)for(const v of [...new Set([mx,0,mn])]){g+='<text x="'+(pl-6)+'" y="'+(y(v)+4)+'" text-anchor="end" font-size="11" fill="currentColor">'+gbp(Math.round(v)).replace('.00','')+'</text>'}
+  g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(0)+'" y2="'+y(0)+'" stroke="currentColor"/>';
+  if(S.od>0)g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(-S.od)+'" y2="'+y(-S.od)+'" stroke="currentColor" stroke-dasharray="2 3"/><text x="'+(W-pr-4)+'" y="'+(y(-S.od)-4)+'" text-anchor="end" font-size="11" fill="currentColor">overdraft limit</text>';
+  chartRows.forEach((r,i)=>{const x=pl+i*bw+bw*.15,w=bw*.7,y0=y(0),y1=y(r.bal),top=Math.min(y0,y1),h=Math.max(1,Math.abs(y1-y0));
+    g+='<rect x="'+x+'" y="'+top+'" width="'+w+'" height="'+h+'" fill="'+(r.bal<0?'url(#gr)':'url(#gg)')+'" stroke="none"/>';
+    if(W>=360||i%2===0)g+='<text x="'+(x+w/2)+'" y="'+(H-8)+'" text-anchor="middle" font-size="11" fill="currentColor">'+MN[r.m.getMonth()]+'</text>'});
+  s.innerHTML='<defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#2a2"/><stop offset="1" stop-color="#2a2"/></linearGradient><linearGradient id="gr" x1="0" x2="1"><stop offset="0" stop-color="currentColor"/><stop offset="1" stop-color="currentColor"/></linearGradient></defs>'+g;
+}
+const ro=new ResizeObserver(draw);ro.observe($('fig'));
+
+function lists(){
+  $('bills').innerHTML=S.bills.length?S.bills.map((b,i)=>'<tr><td>'+esc(b.n)+'</td><td class="n">'+gbp(b.a)+'</td><td><button class="sm" data-bill="'+i+'">Remove</button></td></tr>').join('')+'<tr><td><b>Total</b></td><td class="n"><b>'+gbp(S.bills.reduce((a,b)=>a+b.a,0))+'</b></td><td></td></tr>':'<tr><td colspan="3" class="muted">No bills yet.</td></tr>';
+  $('jars').innerHTML=S.jars.length?S.jars.map((j,i)=>{const p=j.t>0?Math.min(1,(j.s||0)/j.t):0,mo=j.m>0&&j.t>(j.s||0)?Math.ceil((j.t-(j.s||0))/j.m):0;
+    return '<div class="sunk" style="margin-bottom:6px"><div class="kv"><b>'+esc(j.n)+'</b><span>'+gbp(j.s||0)+' of '+gbp(j.t)+'</span></div><div class="xpb" style="margin:6px 0">'+'<s></s>'.repeat(Math.round(p*22))+'</div><div class="row" style="justify-content:space-between;align-items:center"><span class="muted">'+gbp(j.m||0)+' a month'+(mo?' - full in '+mo+' month'+(mo>1?'s':''):p>=1?' - full!':'')+'</span><span><button class="sm" data-jar="'+i+'" data-amt="10">+£10</button> <button class="sm" data-jar="'+i+'" data-amt="-10">-£10</button> <button class="sm" data-jardel="'+i+'">Remove</button></span></div></div>'}).join(''):'<p class="muted">No jars yet. A "Car repairs" jar is a good first one.</p>';
+}
+
+function months(){
+  const start=pd(S.date),endM=S.end?pd(S.end+'-01'):new Date(start.getFullYear(),start.getMonth()+8,1),out=[];
+  for(let m=new Date(start.getFullYear(),start.getMonth(),1);m<=endM&&out.length<36;m=new Date(m.getFullYear(),m.getMonth()+1,1)){const k=m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0');out.push('<label style="flex-direction:row;align-items:center;gap:4px;min-height:32px"><input type="checkbox" value="'+k+'"'+(S.slcMonths.includes(k)?' checked':'')+' style="min-height:0;width:18px;height:18px">'+MN[m.getMonth()]+' '+String(m.getFullYear()).slice(2)+'</label>')}
+  $('months').innerHTML=out.join('');
+}
+function fill(){
+  $('cBal').value=S.bal;$('cDate').value=S.date;$('cOd').value=S.od;$('cPot').value=S.pot;$('cRent').value=S.rent;$('cRentDay').value=S.rentDay;$('cSlc').value=S.slc;$('cSlcDay').value=S.slcDay;$('cEnd').value=S.end;months();
+}
+function all(){week();plan();lists();
+  $('tick').textContent='Welcome to My Money Manager! *** '+(S.pot?'This week you have '+gbp(S.pot-S.spends.filter(s=>s.d>=ymd(monday(new Date()))).reduce((a,s)=>a+s.a,0))+' left *** ':'')+'Your data never leaves this browser *** Back it up from Setup now and then *** Log every spend the moment you make it ***';}
+
+$('add').addEventListener('submit',e=>{e.preventDefault();const a=num($('aAmt').value);if(a<=0)return;
+  S.spends.push({t:Date.now(),d:$('aDate').value||ymd(new Date()),a:Math.round(a*100)/100,c:$('aCat').value,n:$('aNote').value.trim()});
+  save();$('aAmt').value='';$('aNote').value='';$('aDate').value=ymd(new Date());$('undo').hidden=true;all();$('aAmt').focus()});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del){const i=S.spends.findIndex(s=>String(s.t)===b.dataset.del);if(i>-1){lastDel=S.spends.splice(i,1)[0];$('undo').hidden=false;save();all()}}
+  else if(b.id==='undo'&&lastDel){S.spends.push(lastDel);lastDel=null;b.hidden=true;save();all()}
+  else if(b.dataset.bill){S.bills.splice(+b.dataset.bill,1);save();all()}
+  else if(b.dataset.jardel){S.jars.splice(+b.dataset.jardel,1);save();all()}
+  else if(b.dataset.jar){const j=S.jars[+b.dataset.jar];j.s=Math.max(0,(j.s||0)+num(b.dataset.amt));save();all()}});
+$('billAdd').addEventListener('submit',e=>{e.preventDefault();S.bills.push({n:$('bName').value.trim(),a:num($('bAmt').value)});$('bName').value='';$('bAmt').value='';save();all()});
+$('jarAdd').addEventListener('submit',e=>{e.preventDefault();S.jars.push({n:$('jName').value.trim(),t:num($('jTarget').value),m:num($('jMonthly').value),s:0});$('jName').value=$('jTarget').value=$('jMonthly').value='';save();all()});
+$('cfg').addEventListener('input',e=>{if(e.target.id==='cDate'||e.target.id==='cEnd'){S.date=$('cDate').value||S.date;S.end=$('cEnd').value;months()}});
+$('cfg').addEventListener('submit',e=>{e.preventDefault();
+  Object.assign(S,{bal:num($('cBal').value),date:$('cDate').value||ymd(new Date()),od:num($('cOd').value),pot:num($('cPot').value),rent:num($('cRent').value),rentDay:Math.min(28,Math.max(1,num($('cRentDay').value)||28)),slc:num($('cSlc').value),slcDay:Math.min(28,Math.max(1,num($('cSlcDay').value)||1)),end:$('cEnd').value,slcMonths:[...$('months').querySelectorAll('input:checked')].map(i=>i.value)});
+  save();all();$('saved').hidden=false;setTimeout(()=>$('saved').hidden=true,1800)});
+const dump=()=>{const c=Object.assign({},S);delete c.visits;return JSON.stringify(c)};
+$('bkCopy').addEventListener('click',async()=>{$('bk').value=dump();try{await navigator.clipboard.writeText(dump());$('bkMsg').textContent='Backup copied. Paste it somewhere safe, like your notes app.'}catch(e){$('bk').select();$('bkMsg').textContent='Backup is in the box above. Select it and copy it.'}});
+$('bkDl').addEventListener('click',()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([dump()],{type:'application/json'}));a.download='money-backup-'+ymd(new Date())+'.json';document.body.appendChild(a);a.click();a.remove();$('bkMsg').textContent='Backup saved to your downloads. If nothing appeared, use Copy backup instead.'}catch(e){$('bkMsg').textContent='Downloads are blocked here. Use Copy backup instead.'}});
+$('bkLoad').addEventListener('click',()=>{try{const d=JSON.parse($('bk').value);if(typeof d!=='object'||!d)throw 0;const v=S.visits;S=Object.assign(blank(),d,{visits:v});save();fill();all();$('bkMsg').textContent='Backup loaded!';$('bk').value=''}catch(e){$('bkMsg').textContent='That doesn\'t look like a backup from this page.'}});
+let armed=false;$('wipe').addEventListener('click',e=>{if(!armed){armed=true;e.target.textContent='Click again to erase';setTimeout(()=>{armed=false;e.target.textContent='Erase everything'},3000);return}const v=S.visits;S=blank();S.visits=v;save();fill();all();$('bkMsg').textContent='Everything erased.'});
+
+fill();all();
+}
+</script>
+</body>
+</html>
